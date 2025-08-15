@@ -13,15 +13,30 @@ const getUsers = async (req, res) => {
   }
 };
 
+// ! Para aceptar solo los nombres cuando el sorteo este abierto
+let sorteoAbierto = false;
+
+const abrirSorteo = (req, res) => {
+  sorteoAbierto = true;
+  res.json({ mensaje: "Sorteo abierto" });
+};
+
+const cerrarSorteo = (req, res) => {
+  sorteoAbierto = false;
+  res.json({ mensaje: "Sorteo cerrado" });
+};
+
 const addUser = async (req, res) => {
   try {
-    const { nombre } = req.body;
+    if (!sorteoAbierto) {
+      return res.status(403).json({ error: "El sorteo está cerrado" });
+    }
 
+    const { nombre } = req.body;
     if (!nombre || nombre.trim() === "") {
       return res.status(400).json({ error: "El nombre es obligatorio" });
     }
 
-    // Verificar si ya existe
     const existe = await User.findOne({ nombre: nombre.trim() });
     if (existe) {
       return res.status(400).json({ error: "El nombre ya existe" });
@@ -45,4 +60,45 @@ const deleteAllUsers = async (req, res) => {
   }
 };
 
-module.exports = { getUsers, addUser, deleteAllUsers };
+const updateUser = async (req, res) => {
+  try {
+    const { id } = req.params; // _id desde la URL
+    const { nombre } = req.body; // nuevo nombre
+
+    if (!nombre || nombre.trim() === "") {
+      return res.status(400).json({ message: "El nombre es requerido" });
+    }
+
+    // Validar que no exista otro usuario con el mismo nombre
+    const existingUser = await User.findOne({
+      nombre: nombre.trim(),
+      _id: { $ne: id },
+    });
+    if (existingUser) {
+      return res.status(400).json({ message: "Ese nombre ya existe" });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      id,
+      { nombre: nombre.trim() },
+      { new: true }
+    );
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: "Usuario no encontrado" });
+    }
+
+    res.json(updatedUser);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+module.exports = {
+  getUsers,
+  addUser,
+  abrirSorteo,
+  cerrarSorteo,
+  deleteAllUsers,
+  updateUser,
+};
